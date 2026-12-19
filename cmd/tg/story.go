@@ -538,13 +538,13 @@ func (a *app) newStoryCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     cmdStory,
 		Aliases: []string{"stories"},
-		Short:   "Post stories and check story limits",
+		Short:   "Post and delete stories, and check story limits",
 		GroupID: groupProfile,
 		Long: `Post a photo or video as a story on your profile (or a channel you
 administer), check whether the account may post one now, and read the
 story limits Telegram sets for it.`,
 	}
-	cmd.AddCommand(a.newStoryPostCmd(), a.newStoryCanSendCmd(), a.newStoryLimitsCmd())
+	cmd.AddCommand(a.newStoryPostCmd(), a.newStoryCanSendCmd(), a.newStoryLimitsCmd(), a.newStoryDeleteCmd())
 	return cmd
 }
 
