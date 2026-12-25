@@ -40,11 +40,10 @@ gofmt -l .                           # list misformatted files; gofmt -w to fix
 go mod tidy                          # CI fails if this produces a diff
 ```
 
-Go 1.25. On the maintainer's workstation Go is not on PATH: use
-`export PATH="$HOME/.local/opt/go-1.27.2/bin:$PATH"` and
-`~/.local/opt/golangci-lint-2.12.1/golangci-lint`. `scripts/install-local.sh` builds and installs
-`~/.local/bin/tg` with embedded app credentials (see its header). The first build of `gotd/td`
-takes a long time on this laptop; later builds are cached.
+Go 1.25 or later on `PATH`, and golangci-lint v2.12.1 (the version CI pins). Machine-specific
+toolchain paths go in a git-ignored `CLAUDE.local.md`. `scripts/install-local.sh` builds and
+installs `~/.local/bin/tg` with embedded app credentials (see its header). The first build of
+`gotd/td` takes a long time; later builds are cached.
 
 Releases are cut by pushing a `v*` tag, which triggers GoReleaser
 (`.github/workflows/release.yml`); the release build embeds app credentials via `-ldflags` and

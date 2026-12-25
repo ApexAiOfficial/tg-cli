@@ -177,8 +177,13 @@ below apply to every command.`,
 		a.newInviteLinkCmd(),
 		a.newJoinLinkCmd(),
 		a.newTopicsCmd(),
+		a.newLinkDiscussionCmd(),
+		a.newSetPermissionsCmd(),
+		a.newSetReactionsCmd(),
+		a.newChatToggleCmd(),
 		a.newRecentActionsCmd(),
 		a.newProfileCmd(),
+		a.newStoryCmd(),
 		a.newFoldersCmd(),
 	)
 	root.AddCommand(newDocsCmd(root), newVersionCmd(a))

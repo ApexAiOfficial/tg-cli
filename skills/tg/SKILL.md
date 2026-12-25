@@ -1,6 +1,6 @@
 ---
 name: tg
-description: Drive a Telegram account from the shell with the `tg` CLI — send/read/search messages, manage chats, contacts, groups and channels, upload/download media, stream messages in real time, and test Telegram bots end to end (commands, inline buttons, deep links, multi-step conversations, media). Use whenever the user asks to do something on Telegram (message someone, check chats, download a file, watch for messages) or to test, exercise or verify a Telegram bot from this machine.
+description: Drive a Telegram account from the shell with the `tg` CLI — send/read/search messages, manage chats, contacts, groups and channels, upload/download media, post stories, stream messages in real time, and test Telegram bots end to end (commands, inline buttons, deep links, multi-step conversations, media). Use whenever the user asks to do something on Telegram (message someone, check chats, download a file, watch for messages) or to test, exercise or verify a Telegram bot from this machine.
 ---
 
 # tg — Telegram from the command line
@@ -94,6 +94,8 @@ tg download @x 12345 --out ./downloads/
 tg send --peer @x --html --preview-url https://example.com --large-preview --preview-above \
   '<b>New</b>: try <a href="https://t.me/mybot?start=src1">@mybot</a>'
 tg send --peer @x --html --nowebpage --schedule 3h --stdin < post.html   # scheduled, no preview
+# editing such a post: repeat the preview flags, or a plain edit moves or replaces its card
+tg edit @x 12345 --html --stdin --preview-url https://example.com --large-preview --preview-above < post.html
 
 # Realtime
 tg watch @x -o json                 # stream new messages as JSON lines (long-running)
@@ -193,6 +195,40 @@ known. Bots and Telegram rate-limit: pace bursts, don't loop the same command,
 and prefer one `--wait` call over polling `history`. On exit code 5, wait
 `.error.retry_after` seconds before retrying.
 
+## Administering channels and forum groups
+
+Read the current state first; `chat full` reports the settings below.
+
+```bash
+tg chat full @mygroup -o json        # forum, linked_chat_id, default_banned_rights,
+                                     # available_reactions, join_to_send, pinned_msg_id…
+tg topics list @mygroup -o json      # id, title, icon_emoji_id, closed, hidden, pinned
+
+# Topics: pick an icon, create (prints the id), post into it, pin it
+tg topics icons -o json              # .data.icons[] = {"emoji":"💡","document_id":"…"}
+tg topics create @mygroup "Ideas" --icon-emoji-id <document_id> -o json   # .data.id = N
+tg send --peer @mygroup --topic N --html "<b>What goes here</b>…" -o json
+tg pin @mygroup <message-id> --silent
+tg topics pin @mygroup N
+tg topics reorder @mygroup N1 N2 N3 --force     # pinned order, top first
+
+# Edit, close, hide General, delete (destructive: --yes)
+tg topics edit @mygroup N --title "Help" --closed=false
+tg topics edit @mygroup 1 --hidden=true
+tg topics delete @mygroup N --yes
+tg topics disable @mygroup           # back to one flat chat (topics are kept)
+
+# Channel ↔ discussion group, member rights, reactions, toggles
+tg link-discussion @mychannel @mygroup         # new posts get comment threads
+tg set-permissions @mygroup --deny manage_topics,pin_messages,change_info
+tg set-reactions @mychannel --emoji 👍,🔥,❤,🎉
+tg chat-toggle @mygroup join-to-send on
+```
+
+The General topic is always #1: it cannot be deleted, only hidden, and plain
+messages (no `--topic`) land there. Channel posts made before `link-discussion`
+get no comment thread.
+
 ## Researching groups and channels
 
 Read-only commands for judging a community before joining or posting. None
@@ -226,6 +262,42 @@ tg pinned @somegroup --limit 10 -o json        # older pins often hold the rules
 - Resolving usernames is rate-limited: inspect a batch with `--interval`, and
   stop on exit code 5. A description that invites promotion is not
   permission: read `members_cannot`, the pins and the bots before posting.
+
+## Stories
+
+A story is public content on the account's profile: post one only when the
+user asks for it. Check first, then post:
+
+```bash
+tg story can-send -o json   # .data.can_send, .data.count_remains (active slots left)
+tg story limits -o json     # .data.premium, .data.limits, .data.entities_allowed
+tg story post ./reel.mp4 --keep-on-profile --privacy everyone --caption "New this week" -o json
+tg story post ./photo.jpg --privacy contacts --noforwards
+tg story post ./clip.mp4 --privacy selected:@alice,@bob --html -m '<b>Hi</b> both'
+tg story post ./clip.mp4 --peer @mychannel      # a channel you administer (always public)
+```
+
+- `post`: a photo (sent compressed) or a video (a streamable video document;
+  duration, width and height come from ffprobe unless `--duration`, `--width`
+  and `--height` are all given). Stories are vertical: 9:16, e.g. 1080x1920.
+  `--keep-on-profile` keeps it on the profile after it expires (otherwise it
+  goes only to the archive). `--period` (6h, 12h, 24h, 48h) other than 24h
+  needs Premium; leave it out for the default 24h. Before uploading, `tg`
+  asks Telegram whether a story may be posted and, on your own profile,
+  refuses (exit 2) a caption over the account's limit or formatting the
+  account may not use. Result: `story_id`, `peer`, `kind`, `pinned`,
+  `privacy`, `period`, `video` (`duration`, `width`, `height`).
+- `can-send`: `can_send`, `count_remains`; a refusal is `can_send: false`
+  with `reason` (`STORIES_TOO_MUCH`, `STORY_SEND_FLOOD_WEEKLY`/`_MONTHLY`
+  with `retry_after` seconds, `PREMIUM_ACCOUNT_REQUIRED`, ...), exit 0.
+- `limits`: `premium`; `posting`/`posting_allowed` (stories_posting);
+  `entities`/`entities_allowed` (stories_entities: may captions carry
+  formatting and links such as `<a href>`); `limits` (each
+  `_default`/`_premium` pair resolved for this account:
+  `story_caption_length_limit`, `story_expiring_limit` = active stories,
+  `stories_sent_weekly_limit`, `stories_sent_monthly_limit`, ...); `config`
+  (every story key Telegram sent). Telegram sets weekly and monthly sending
+  limits, not daily ones.
 
 ## Multiple accounts
 
