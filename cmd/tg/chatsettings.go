@@ -93,6 +93,10 @@ func splitNames(values []string) []string {
 // both lists is a usage error.
 func applyRights(current tg.ChatBannedRights, deny, allow []string) (tg.ChatBannedRights, error) {
 	next := current
+	// Rights read from Telegram carry their wire bit mask, and encoding only adds
+	// bits to it: left in place, a right allowed here would still be sent as
+	// denied. Cleared, the mask is rebuilt from the fields.
+	next.Flags = 0
 	fields := map[string]*bool{}
 	for _, f := range rightFields(&next) {
 		fields[f.name] = f.flag

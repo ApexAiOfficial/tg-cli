@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-faster/errors"
 
+	"github.com/gotd/td/bin"
 	"github.com/gotd/td/tg"
 )
 
@@ -38,6 +39,36 @@ func TestApplyRights(t *testing.T) {
 		if !errors.As(err, &u) {
 			t.Errorf("%s: err = %v, want usage error", tc.name, err)
 		}
+	}
+}
+
+// TestApplyRightsOnTheWire checks the rights Telegram receives: current comes
+// decoded from a response, so its bit mask is already set.
+func TestApplyRightsOnTheWire(t *testing.T) {
+	roundTrip := func(r tg.ChatBannedRights) tg.ChatBannedRights {
+		t.Helper()
+		var b bin.Buffer
+		if err := r.Encode(&b); err != nil {
+			t.Fatal(err)
+		}
+		var got tg.ChatBannedRights
+		if err := got.Decode(&b); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+
+	current := roundTrip(tg.ChatBannedRights{SendPolls: true, ChangeInfo: true, EditRank: true, UntilDate: 42})
+	next, err := applyRights(current, []string{"pin_messages"}, []string{"send_polls"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent := roundTrip(next)
+	if got, want := deniedDefaultRights(sent), []string{"change_info", "pin_messages"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("denied on the wire = %v, want %v", got, want)
+	}
+	if !sent.EditRank || sent.UntilDate != 42 {
+		t.Errorf("unmanaged fields lost: %+v", sent)
 	}
 }
 
