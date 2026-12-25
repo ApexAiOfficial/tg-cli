@@ -138,7 +138,8 @@ Run `tg --help` for the full, grouped command list, or `tg <command> --help` for
   (title, icon, close, hide General), delete, pin/unpin, reorder, icons,
   enable/disable; `send`/`upload --topic <id>` posts into a topic.
 - **Profile & folders:** `profile` (update, set/delete photo, status), `folders`
-  (list, create, add-chat/remove-chat, delete, reorder).
+  (list, create, add-chat/remove-chat, delete, reorder), `business-bots` (the bots connected
+  to your Telegram Business, their rights and which chats they may see).
 - **Stories:** `story post` (a photo or a 9:16 video on your profile or a channel, with
   `--keep-on-profile`, `--privacy everyone|contacts|close-friends|selected:@a,@b`,
   `--caption`/`--html`, `--period` and `--noforwards`; video size and duration come from
