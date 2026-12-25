@@ -182,6 +182,7 @@ below apply to every command.`,
 		a.newChatToggleCmd(),
 		a.newRecentActionsCmd(),
 		a.newProfileCmd(),
+		a.newStoryCmd(),
 		a.newFoldersCmd(),
 	)
 	root.AddCommand(newDocsCmd(root), newVersionCmd(a))

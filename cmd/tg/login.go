@@ -11,6 +11,7 @@ import (
 	"github.com/go-faster/errors"
 	"github.com/mdp/qrterminal/v3"
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 
 	"github.com/gotd/td/telegram"
 	"github.com/gotd/td/telegram/auth"
@@ -25,7 +26,9 @@ type termAuth struct {
 	phone    string
 	password string
 	in       *bufio.Reader
-	out      io.Writer
+	// hidden reads one line with the terminal's echo off; nil when stdin is not a terminal.
+	hidden func() (string, error)
+	out    io.Writer
 }
 
 func (t termAuth) prompt(label string) (string, error) {
@@ -50,7 +53,32 @@ func (t termAuth) Password(_ context.Context) (string, error) {
 	if t.password != "" {
 		return t.password, nil
 	}
+	if t.hidden != nil && (t.in == nil || t.in.Buffered() == 0) {
+		if _, err := fmt.Fprint(t.out, "2FA password: "); err != nil {
+			return "", err
+		}
+		s, err := t.hidden()
+		_, _ = fmt.Fprintln(t.out)
+		if err != nil {
+			return "", errors.Wrap(err, "read 2fa password")
+		}
+		return strings.TrimSpace(s), nil
+	}
 	return t.prompt("2FA password: ")
+}
+
+// hiddenStdin returns a reader that turns the terminal's echo off for one line, or nil when stdin is not a
+// terminal, so piped input keeps working. A typed cloud password must never appear on screen: on 2026-11-28 an
+// echoed one was read back out of the terminal by another program.
+func hiddenStdin() func() (string, error) {
+	fd := int(os.Stdin.Fd())
+	if !term.IsTerminal(fd) {
+		return nil
+	}
+	return func() (string, error) {
+		b, err := term.ReadPassword(fd)
+		return string(b), err
+	}
 }
 
 func (t termAuth) Code(_ context.Context, _ *tg.AuthSentCode) (string, error) {
@@ -72,6 +100,7 @@ func (a *app) loginPhone(ctx context.Context, client *telegram.Client, phone, pa
 		password: password,
 		in:       bufio.NewReader(os.Stdin),
 		out:      os.Stderr,
+		hidden:   hiddenStdin(),
 	}
 	flow := auth.NewFlow(ua, auth.SendCodeOptions{})
 	if err := flow.Run(ctx, client.Auth()); err != nil {
@@ -102,7 +131,7 @@ func (a *app) loginQR(ctx context.Context, client *telegram.Client, d tg.UpdateD
 
 // complete2FA submits the cloud password, re-prompting once on invalid password.
 func (a *app) complete2FA(ctx context.Context, client *telegram.Client, password string) error {
-	ua := termAuth{password: password, in: bufio.NewReader(os.Stdin), out: os.Stderr}
+	ua := termAuth{password: password, in: bufio.NewReader(os.Stdin), out: os.Stderr, hidden: hiddenStdin()}
 	for {
 		pw, err := ua.Password(ctx)
 		if err != nil {

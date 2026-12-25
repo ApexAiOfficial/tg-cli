@@ -46,3 +46,30 @@ func TestTermAuthSignUpUnsupported(t *testing.T) {
 		t.Error("expected SignUp to be unsupported")
 	}
 }
+
+func TestTermAuthPasswordIsReadWithoutEcho(t *testing.T) {
+	var out bytes.Buffer
+	used := false
+	ta := termAuth{
+		in:     bufio.NewReader(strings.NewReader("")),
+		out:    &out,
+		hidden: func() (string, error) { used = true; return "s3cret-pw\n", nil },
+	}
+	got, err := ta.Password(context.Background())
+	if err != nil || got != "s3cret-pw" || !used {
+		t.Fatalf("Password() = %q, %v; hidden reader used = %v", got, err, used)
+	}
+	if strings.Contains(out.String(), "s3cret-pw") {
+		t.Fatalf("the password reached the output: %q", out.String())
+	}
+	if !strings.Contains(out.String(), "2FA password: ") {
+		t.Fatalf("no prompt shown: %q", out.String())
+	}
+}
+
+func TestTermAuthPasswordFallsBackToALineWhenPiped(t *testing.T) {
+	ta := termAuth{in: bufio.NewReader(strings.NewReader("piped-pw\n")), out: &bytes.Buffer{}}
+	if got, err := ta.Password(context.Background()); err != nil || got != "piped-pw" {
+		t.Fatalf("Password() = %q, %v", got, err)
+	}
+}

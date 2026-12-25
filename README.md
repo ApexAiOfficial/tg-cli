@@ -138,6 +138,12 @@ Run `tg --help` for the full, grouped command list, or `tg <command> --help` for
   enable/disable; `send`/`upload --topic <id>` posts into a topic.
 - **Profile & folders:** `profile` (update, set/delete photo, status), `folders`
   (list, create, add-chat/remove-chat, delete, reorder).
+- **Stories:** `story post` (a photo or a 9:16 video on your profile or a channel, with
+  `--keep-on-profile`, `--privacy everyone|contacts|close-friends|selected:@a,@b`,
+  `--caption`/`--html`, `--period` and `--noforwards`; video size and duration come from
+  ffprobe), `story can-send` (may the account post one now, and how many active slots are left)
+  and `story limits` (the account's caption length, active, weekly and monthly story limits,
+  and whether captions may carry formatting and links).
 - **Realtime:** `watch [peer]` streams new messages as JSON lines; `wait [peer]` blocks
   until the next message (with `--timeout`).
 
