@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 
 	"github.com/go-faster/errors"
@@ -35,10 +36,12 @@ type businessRecipients struct {
 	NewChats      bool `json:"new_chats,omitempty"`
 	Contacts      bool `json:"contacts,omitempty"`
 	NonContacts   bool `json:"non_contacts,omitempty"`
-	// ExcludeSelected inverts Users: every chat the kinds above cover except those users.
+	// ExcludeSelected inverts the whole selection: the bot may access every private
+	// chat except those the kinds above and Users select.
 	ExcludeSelected bool `json:"exclude_selected,omitempty"`
 	// Users are the selected chats' user ids.
-	Users        []int64 `json:"users"`
+	Users []int64 `json:"users"`
+	// ExcludeUsers are the user ids of chats the bot may never access.
 	ExcludeUsers []int64 `json:"exclude_users,omitempty"`
 }
 
@@ -105,6 +108,15 @@ func newBusinessBotsResult(res *tg.AccountConnectedBots) businessBotsResult {
 	return out
 }
 
+// joinIDs renders ids separated by commas.
+func joinIDs(ids []int64) string {
+	s := make([]string, 0, len(ids))
+	for _, id := range ids {
+		s = append(s, strconv.FormatInt(id, 10))
+	}
+	return strings.Join(s, ",")
+}
+
 // MarshalText renders one line per bot.
 func (r businessBotsResult) MarshalText(w io.Writer) error {
 	if len(r.Bots) == 0 {
@@ -131,15 +143,14 @@ func (r businessBotsResult) MarshalText(w io.Writer) error {
 				kinds = append(kinds, k.name)
 			}
 		}
-		ids := make([]string, 0, len(b.Recipients.Users))
-		for _, id := range b.Recipients.Users {
-			ids = append(ids, fmt.Sprint(id))
-		}
 		parts = append(parts,
 			"kinds="+strings.Join(kinds, ","),
-			"users="+strings.Join(ids, ","),
-			"rights="+strings.Join(b.Rights, ","),
+			"users="+joinIDs(b.Recipients.Users),
 		)
+		if len(b.Recipients.ExcludeUsers) > 0 {
+			parts = append(parts, "exclude_users="+joinIDs(b.Recipients.ExcludeUsers))
+		}
+		parts = append(parts, "rights="+strings.Join(b.Rights, ","))
 		if _, err := fmt.Fprintln(w, strings.Join(parts, " ")); err != nil {
 			return err
 		}
@@ -154,7 +165,8 @@ func (a *app) newBusinessBotsCmd() *cobra.Command {
 		GroupID: groupProfile,
 		Long: `List the chatbots connected to this account's Telegram Business (Settings >
 Telegram Business > Chatbots): each bot's id, the rights it holds, and which chats it may
-see — the chat kinds it covers and the selected chats' user ids. Read-only
+see: the chat kinds it covers and the selected chats' user ids. With exclude_selected the
+selection is inverted: the bot may see every private chat except those. Read-only
 (account.getConnectedBots); it reads no chat. Needs a Premium account with a connected bot.`,
 		Example: `  tg business-bots
   tg business-bots -o json`,

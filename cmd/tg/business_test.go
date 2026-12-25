@@ -84,6 +84,21 @@ func TestBusinessBotsText(t *testing.T) {
 			t.Errorf("text %q missing %q", buf.String(), want)
 		}
 	}
+	if strings.Contains(buf.String(), "exclude_users") {
+		t.Errorf("text %q lists exclusions of a bot without any", buf.String())
+	}
+
+	// A chat the bot may never access is part of its scope.
+	res := connectedBotsFixture()
+	res.ConnectedBots[0].Recipients = tg.BusinessBotRecipients{ExistingChats: true, ExcludeUsers: []int64{5550003333, 5550004444}}
+	buf.Reset()
+	if err := newBusinessBotsResult(res).MarshalText(&buf); err != nil {
+		t.Fatal(err)
+	}
+	if want := "kinds=existing_chats users= exclude_users=5550003333,5550004444 rights="; !strings.Contains(buf.String(), want) {
+		t.Errorf("text %q missing %q", buf.String(), want)
+	}
+
 	buf.Reset()
 	if err := newBusinessBotsResult(&tg.AccountConnectedBots{}).MarshalText(&buf); err != nil {
 		t.Fatal(err)

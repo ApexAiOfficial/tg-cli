@@ -131,7 +131,8 @@ Run `tg --help` for the full, grouped command list, or `tg <command> --help` for
   `set-title`/`set-about`/`set-photo`, `invite-link`/`join-link`, `topics`,
   `recent-actions`.
 - **Profile & folders:** `profile` (update, set/delete photo, status), `folders`
-  (list, create, add-chat/remove-chat, delete, reorder).
+  (list, create, add-chat/remove-chat, delete, reorder), `business-bots` (the bots connected
+  to your Telegram Business, their rights and which chats they may see).
 - **Realtime:** `watch [peer]` streams new messages as JSON lines; `wait [peer]` blocks
   until the next message (with `--timeout`).
 
