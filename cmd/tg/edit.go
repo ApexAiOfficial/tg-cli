@@ -2,11 +2,14 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"time"
 
 	"github.com/go-faster/errors"
 	"github.com/spf13/cobra"
 
+	"github.com/gotd/td/telegram/message"
 	"github.com/gotd/td/telegram/message/entity"
 	"github.com/gotd/td/telegram/message/html"
 	"github.com/gotd/td/telegram/message/styling"
@@ -23,11 +26,11 @@ func editWithPreview(
 ) (int, error) {
 	tb := entity.Builder{}
 	if err := styling.Perform(&tb, opt); err != nil {
-		return 0, err
+		return 0, errors.Wrap(err, "edit")
 	}
 	msg, entities := tb.Complete()
 	warmPreview(ctx, api, preview.url, time.Second)
-	return sentMessageID(api.MessagesEditMessage(ctx, &tg.MessagesEditMessageRequest{
+	_, err := api.MessagesEditMessage(ctx, &tg.MessagesEditMessageRequest{
 		Peer:        peer,
 		ID:          id,
 		Message:     msg,
@@ -38,7 +41,8 @@ func editWithPreview(
 			ForceLargeMedia: preview.large,
 			Optional:        true,
 		},
-	}))
+	})
+	return editedID(id, err)
 }
 
 func (a *app) newEditCmd() *cobra.Command {
@@ -86,24 +90,24 @@ Telegram move the preview below the text or rebuild it from the first link.`,
 				if useHTML {
 					opt = html.String(nil, text)
 				}
-				var newID int
+				var edited int
 				if preview.url != "" {
 					peer, perr := resolvePeer(ctx, m, args[0])
 					if perr != nil {
 						return perr
 					}
-					newID, err = editWithPreview(ctx, api, peer, id, opt, preview)
+					edited, err = editWithPreview(ctx, api, peer, id, opt, preview)
 				} else {
 					bf, berr := builderFor(ctx, m, sender, args[0])
 					if berr != nil {
 						return berr
 					}
-					newID, err = sentMessageID(bf.Edit(id).StyledText(ctx, opt))
+					edited, err = editMessage(ctx, bf, id, opt)
 				}
 				if err != nil {
-					return errors.Wrap(err, "edit")
+					return err
 				}
-				return a.printer.Emit(sentResult{Peer: args[0], MessageID: newID})
+				return a.printer.Emit(editedResult{Peer: args[0], MessageID: edited})
 			})
 		},
 	}
@@ -113,4 +117,33 @@ Telegram move the preview below the text or rebuild it from the first link.`,
 	preview.register(cmd.Flags())
 
 	return cmd
+}
+
+// editedResult is the result of `tg edit`. Its JSON matches sentResult.
+type editedResult struct {
+	Peer      string `json:"peer,omitempty"`
+	MessageID int    `json:"message_id"`
+}
+
+// MarshalText renders a short acknowledgement.
+func (r editedResult) MarshalText(w io.Writer) error {
+	_, err := fmt.Fprintf(w, "edited message #%d\n", r.MessageID)
+	return err
+}
+
+// editMessage edits message id to the styled text and returns the id.
+func editMessage(ctx context.Context, b *message.RequestBuilder, id int, opt styling.StyledTextOption) (int, error) {
+	_, err := b.Edit(id).StyledText(ctx, opt)
+	return editedID(id, err)
+}
+
+// editedID is the outcome of an edit of message id. Telegram answers with edit
+// updates (for a channel post with a linked discussion group, the group copy's
+// first), which do not say which message was asked for, so the RPC's error is
+// the only result. MESSAGE_NOT_MODIFIED means the message already is as asked.
+func editedID(id int, err error) (int, error) {
+	if err != nil && !tg.IsMessageNotModified(err) {
+		return 0, errors.Wrap(err, "edit")
+	}
+	return id, nil
 }
