@@ -67,6 +67,44 @@ func TestEditMessageErrors(t *testing.T) {
 	}
 }
 
+// TestEditWithPreviewResult checks that an edit with a chosen preview reports
+// its result as a plain text edit does.
+func TestEditWithPreviewResult(t *testing.T) {
+	groupCopy := &tg.Updates{Updates: []tg.UpdateClass{
+		&tg.UpdateEditChannelMessage{Message: &tg.Message{ID: 95, PeerID: &tg.PeerChannel{ChannelID: 2}}},
+		&tg.UpdateEditChannelMessage{Message: &tg.Message{ID: 21, PeerID: &tg.PeerChannel{ChannelID: 1}}},
+	}}
+	for _, tc := range []struct {
+		name    string
+		rpc     string
+		wantErr bool
+	}{
+		{name: "linked channel"},
+		{name: "not modified", rpc: tg.ErrMessageNotModified},
+		{name: "failure", rpc: tg.ErrMessageIDInvalid, wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			api := newFuncAPI(t, func(r bin.Encoder) (bin.Encoder, error) {
+				if _, ok := r.(*tg.MessagesGetWebPagePreviewRequest); ok {
+					return &tg.MessagesWebPagePreview{Media: &tg.MessageMediaEmpty{}}, nil
+				}
+				if tc.rpc != "" {
+					return nil, tgerr.New(400, tc.rpc)
+				}
+				return groupCopy, nil
+			})
+			id, err := editWithPreview(context.Background(), api, &tg.InputPeerSelf{}, 21, styling.Plain("same"),
+				previewOptions{url: "https://example.com"})
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("err = %v, want error %v", err, tc.wantErr)
+			}
+			if !tc.wantErr && id != 21 {
+				t.Errorf("id = %d, want 21", id)
+			}
+		})
+	}
+}
+
 func TestEditedResultText(t *testing.T) {
 	var buf bytes.Buffer
 	if err := (editedResult{Peer: "@x", MessageID: 21}).MarshalText(&buf); err != nil {

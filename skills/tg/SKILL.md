@@ -94,6 +94,8 @@ tg download @x 12345 --out ./downloads/
 tg send --peer @x --html --preview-url https://example.com --large-preview --preview-above \
   '<b>New</b>: try <a href="https://t.me/mybot?start=src1">@mybot</a>'
 tg send --peer @x --html --nowebpage --schedule 3h --stdin < post.html   # scheduled, no preview
+# editing such a post: repeat the preview flags, or a plain edit moves or replaces its card
+tg edit @x 12345 --html --stdin --preview-url https://example.com --large-preview --preview-above < post.html
 
 # Realtime
 tg watch @x -o json                 # stream new messages as JSON lines (long-running)
